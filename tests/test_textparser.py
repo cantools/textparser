@@ -6,6 +6,7 @@ from typing import cast
 
 import textparser
 from textparser import (
+    MISMATCH,
     And,
     Any,
     AnyUntil,
@@ -15,7 +16,6 @@ from textparser import (
     Forward,
     Grammar,
     MatchObject,
-    MismatchSingleton,
     NoMatch,
     Not,
     OneOrMore,
@@ -698,7 +698,7 @@ class TextParserTest(unittest.TestCase):
     def test_grammar_none(self) -> None:
         class AnyAsNone(textparser.Pattern):
 
-            def match(self, tokens: _Tokens) -> MatchObject|MismatchSingleton:
+            def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
                 tokens.get_value()
 
                 # the cast is a bit hacky because Pattern.match() is
@@ -1153,7 +1153,7 @@ class TextParserTest(unittest.TestCase):
 
         try:
             Parser().parse('123', match_sof=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.assertIsInstance(exc, textparser.ParseError)
             pickled = pickle.dumps(exc)
             unpickled = pickle.loads(pickled)
