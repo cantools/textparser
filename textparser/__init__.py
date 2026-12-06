@@ -2,10 +2,19 @@
 
 import collections.abc
 import re
+import sys
 import typing
 from dataclasses import dataclass
 from enum import Enum, auto
 from operator import itemgetter
+
+if sys.version_info < (3, 15):
+    from typing_extensions import sentinel
+
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
 
 __author__ = 'Erik Moqvist'
 from .version import __version__  # noqa: F401
@@ -14,12 +23,11 @@ from .version import __version__  # noqa: F401
 class _Mismatch(Enum):
     MISMATCH = auto()
 
-MISMATCH = _Mismatch.MISMATCH
+MISMATCH = sentinel("MISMATCH")
 """Returned by :func:`~textparser.Pattern.match()` on mismatch.
 
 """
 
-MismatchSingleton = typing.Literal[_Mismatch.MISMATCH]
 
 @dataclass(slots=True, frozen=True, eq=True)
 class Token:
@@ -86,7 +94,7 @@ class Pattern:
 
     """
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         """Returns :data:`~textparser.MISMATCH` on mismatch, and anything else
         on match.
 
@@ -102,7 +110,7 @@ class _String(Pattern):
     def __init__(self, kind: str) -> None:
         self.kind = kind
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         if self.kind == tokens.peek().kind:
             return tokens.get_value()
         else:
@@ -244,7 +252,7 @@ class Sequence(Pattern):
     def __init__(self, *patterns: Pattern | str) -> None:
         self.patterns = _wrap_strings(patterns)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         matched: list[MatchObject] = []
 
         for pattern in self.patterns:
@@ -267,7 +275,7 @@ class Choice(Pattern):
     def __init__(self, *patterns: Pattern | str) -> None:
         self._patterns = _wrap_strings(patterns)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         tokens.save()
 
         for pattern in self._patterns:
@@ -297,7 +305,7 @@ class Tag(Pattern):
     def pattern(self) -> Pattern:
         return self._pattern
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         mo = self._pattern.match(tokens)
 
         if mo is not MISMATCH:
@@ -323,12 +331,12 @@ class Forward(Pattern):
     def pattern(self) -> Pattern | None:
         return self._pattern
 
-    def __ilshift__(self, other: Pattern | str) -> "Forward":
+    def __ilshift__(self, other: Pattern | str) -> Self:
         self._pattern = _wrap_string(other)
 
         return self
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         if self._pattern is not None:
             return self._pattern.match(tokens)
         return MISMATCH
@@ -378,7 +386,7 @@ class ChoiceDict(Pattern):
 
         self._patterns_map[kind] = pattern
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         kind = tokens.peek().kind
 
         if kind in self._patterns_map:
@@ -397,7 +405,7 @@ class Repeated(Pattern):
         self._pattern = _wrap_string(pattern)
         self._minimum = minimum
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         matched = []
         tokens.save()
 
@@ -435,7 +443,7 @@ class RepeatedDict(Repeated):
 
         self._key = key
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         matched: dict[str, list[MatchObject]] = {}
         tokens.save()
 
@@ -516,7 +524,7 @@ class DelimitedList(Pattern):
         self._pattern = _wrap_string(pattern)
         self._delim = _wrap_string(delim)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         # First pattern.
         mo = self._pattern.match(tokens)
 
@@ -556,7 +564,7 @@ class Optional(Pattern):
     def __init__(self, pattern: Pattern | str) -> None:
         self._pattern = _wrap_string(pattern)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         tokens.save()
         mo = self._pattern.match(tokens)
 
@@ -575,7 +583,7 @@ class Any(Pattern):
 
     """
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         if tokens.peek().kind == '__EOF__':
             return MISMATCH
         else:
@@ -591,7 +599,7 @@ class AnyUntil(Pattern):
     def __init__(self, pattern: Pattern | str) -> None:
         self._pattern = _wrap_string(pattern)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         matched: list[MatchObject] = []
 
         while True:
@@ -618,7 +626,7 @@ class And(Pattern):
     def __init__(self, pattern: Pattern | str) -> None:
         self._pattern = _wrap_string(pattern)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         tokens.save()
         mo = self._pattern.match(tokens)
         tokens.restore()
@@ -640,7 +648,7 @@ class Not(Pattern):
     def __init__(self, pattern: Pattern | str) -> None:
         self._pattern = _wrap_string(pattern)
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         tokens.save()
         mo = self._pattern.match(tokens)
         tokens.restore()
@@ -656,7 +664,7 @@ class NoMatch(Pattern):
 
     """
 
-    def match(self, tokens: _Tokens) -> MatchObject | MismatchSingleton:
+    def match(self, tokens: _Tokens) -> MatchObject | MISMATCH:
         return MISMATCH
 
 class Grammar:
@@ -857,7 +865,7 @@ class Parser:
 
         raise NotImplementedError('No grammar defined.')
 
-    def parse(self, text: str, token_tree: bool=False, match_sof:bool=False) -> MatchObject | MismatchSingleton:
+    def parse(self, text: str, token_tree: bool=False, match_sof:bool=False) -> MatchObject | MISMATCH:
         """Parse given string `text` and return the parse tree. Raises
         :class:`~textparser.ParseError` on failure.
 
@@ -883,9 +891,8 @@ class Parser:
             if len(tokens) == 0 or tokens[-1].kind != '__EOF__':
                 tokens.append(Token('__EOF__', '__EOF__', len(text)))
 
-            if not match_sof:
-                if len(tokens) > 0 and tokens[0].kind == '__SOF__':
-                    del tokens[0]
+            if not match_sof and len(tokens) > 0 and tokens[0].kind == '__SOF__':
+                del tokens[0]
 
             grammar = self.grammar()
             if isinstance(grammar, Grammar):
