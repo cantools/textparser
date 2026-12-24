@@ -610,6 +610,10 @@ class AnyUntil(Pattern):
                 break
 
             tokens.restore()
+
+            if tokens.peek().kind == '__EOF__':
+                return MISMATCH
+
             matched.append(tokens.get_value())
 
         tokens.restore()
