@@ -406,6 +406,12 @@ class TextParserTest(unittest.TestCase):
 
         self.parse_and_assert_tree(grammar, datas)
 
+    def test_grammar_any_until_not_found(self) -> None:
+        grammar = Grammar(Sequence(AnyUntil('STRING'), 'STRING'))
+
+        with self.assertRaises(textparser.Error):
+            grammar.parse(tokenize([('NUMBER', '1'), ('WORD', 'a')]))
+
     def test_grammar_any_until_sequence(self) -> None:
         grammar = Grammar(Sequence(AnyUntil(Sequence('WORD', 'STRING')),
                                    'WORD',
